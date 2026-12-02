@@ -5,6 +5,7 @@ import { DIMENSIONS, targetCond } from "@/lib/common";
 import { styleHeader, xlsxResponse } from "@/lib/excel";
 import { trainingStats } from "@/lib/stats";
 import { getTraining } from "@/lib/trainings";
+import { trainingMaterials } from "@/lib/materials";
 
 export const maxDuration = 60;
 
@@ -31,7 +32,14 @@ export const GET = route(["admin"], async ({ req, user }) => {
   const ws = wb.addWorksheet("요약");
   ws.columns = [{ width: 22 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 }];
   ws.addRow([t.title]).font = { bold: true, size: 14 };
+  ws.addRow([`교육유형: ${t.type_name ?? "(미지정)"}`]);
   ws.addRow([`출력일시: ${now}  /  출력자: ${user.name}`]);
+  const mats = await trainingMaterials(sql, [t.id]);
+  if (mats.length) {
+    ws.addRow([]);
+    ws.addRow(["사용 교육자료"]).font = { bold: true, size: 12 };
+    for (const m of mats) ws.addRow([`${m.topic ? `[${m.topic}] ` : ""}${m.title}`, `v${m.version}`, m.revised_at ?? "", m.filename || m.link_url || ""]);
+  }
   ws.addRow([]);
   const hdr = ["구분", "대상자", "참석", "미참석", "참석률(%)"];
   const addTable = (title: string, items: { key: string; total: number; attended: number }[]) => {

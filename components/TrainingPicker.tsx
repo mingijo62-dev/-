@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 
 export type Round = { id: number; round_no: number; edu_date: string; start_time: string; end_time: string; location: string; status: string; attended?: number };
-export type TrainingItem = { id: number; title: string; status: string; rounds: Round[]; target_count?: number; attended_count?: number };
+export type TrainingItem = { id: number; title: string; status: string; type_name?: string | null; rounds: Round[]; target_count?: number; attended_count?: number };
 
 const KEY = "sea.scan.selection";
 

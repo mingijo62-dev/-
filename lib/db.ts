@@ -122,6 +122,65 @@ ALTER TABLE employees ADD COLUMN IF NOT EXISTS is_supervisor BOOLEAN NOT NULL DE
 ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS device TEXT;
 CREATE INDEX IF NOT EXISTS idx_audit_device ON audit_logs(device, action, created_at DESC);
 
+-- v2.6: 교육 유형 + 자료실 (기존 데이터 변경 없음, 추가만)
+CREATE TABLE IF NOT EXISTS training_types (
+  id          SERIAL PRIMARY KEY,
+  name        TEXT UNIQUE NOT NULL,
+  timing      TEXT NOT NULL DEFAULT '',   -- 실시 시기
+  target_desc TEXT NOT NULL DEFAULT '',   -- 대상
+  min_hours   NUMERIC(5,1),               -- 최소 교육시간 (사내 기준 확정 후 입력)
+  legal_basis TEXT NOT NULL DEFAULT '',   -- 근거 (법령/사내규정)
+  sort        INT NOT NULL DEFAULT 0,
+  active      BOOLEAN NOT NULL DEFAULT true,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO training_types (name, timing, target_desc, sort)
+SELECT * FROM (VALUES
+  ('정기교육', '분기·반기 등 정기', '전 근로자', 10),
+  ('채용 시 교육', '채용(입사) 시', '신규 채용자', 20),
+  ('작업내용 변경 시 교육', '작업내용(부서·공정·작업) 변경 시', '작업내용 변경 근로자', 30),
+  ('특별교육', '해당 유해·위험작업 최초 종사 전', '해당 작업 종사자', 40),
+  ('MSDS 교육', '화학물질 취급작업 배치·신규 물질 도입·MSDS 변경 시', '해당 물질 취급 근로자', 50),
+  ('관리감독자 교육', '연 1회 등', '관리감독자', 60),
+  ('기타', '', '', 99)
+) AS v(name, timing, target_desc, sort)
+WHERE NOT EXISTS (SELECT 1 FROM training_types);
+ALTER TABLE trainings ADD COLUMN IF NOT EXISTS type_id INT REFERENCES training_types(id) ON DELETE SET NULL;
+
+CREATE TABLE IF NOT EXISTS materials (
+  id          SERIAL PRIMARY KEY,
+  group_id    INT,                         -- 같은 자료의 버전 묶음 (최초 등록 id)
+  type_id     INT REFERENCES training_types(id) ON DELETE SET NULL,
+  topic       TEXT NOT NULL DEFAULT '',    -- 세부 주제 (물질명, 작업명, 공정 등)
+  title       TEXT NOT NULL,
+  version     TEXT NOT NULL DEFAULT '1',
+  revised_at  DATE,
+  author      TEXT NOT NULL DEFAULT '',
+  reviewer    TEXT NOT NULL DEFAULT '',
+  status      TEXT NOT NULL DEFAULT 'approved',  -- draft / approved / retired
+  next_review DATE,
+  departments TEXT NOT NULL DEFAULT '',    -- 적용 부서·공정
+  note        TEXT NOT NULL DEFAULT '',
+  link_url    TEXT NOT NULL DEFAULT '',
+  filename    TEXT,
+  mime        TEXT,
+  size        INT,
+  data        BYTEA,
+  created_by  INT REFERENCES admins(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_mat_type ON materials(type_id, status);
+CREATE INDEX IF NOT EXISTS idx_mat_group ON materials(group_id);
+
+-- 교육 ↔ 자료 연결 (특정 버전을 참조 → 개정돼도 과거 교육엔 당시 버전 유지)
+CREATE TABLE IF NOT EXISTS training_materials (
+  training_id INT NOT NULL REFERENCES trainings(id) ON DELETE CASCADE,
+  material_id INT NOT NULL REFERENCES materials(id) ON DELETE RESTRICT,
+  PRIMARY KEY (training_id, material_id)
+);
+CREATE INDEX IF NOT EXISTS idx_tm_material ON training_materials(material_id);
+
 CREATE TABLE IF NOT EXISTS settings (
   key        TEXT PRIMARY KEY,
   value      TEXT NOT NULL,
@@ -130,7 +189,7 @@ CREATE TABLE IF NOT EXISTS settings (
 `;
 
 /** 스키마 버전: SCHEMA 를 바꾸면 반드시 올릴 것 */
-const SCHEMA_VERSION = "2.5";
+const SCHEMA_VERSION = "2.6";
 
 /** 스키마를 보장한 뒤 SQL 클라이언트를 반환 (프로세스당 1회, 버전이 같으면 조회 1번으로 끝) */
 export async function db(): Promise<Sql> {

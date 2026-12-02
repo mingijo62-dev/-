@@ -1,6 +1,7 @@
 "use client";
 import { use, useEffect, useState } from "react";
 import Logo from "@/components/Logo";
+import { MatOpen } from "@/components/MaterialBits";
 
 type Round = { id: number; round_no: number; start_time: string; end_time: string; location: string; title: string; training_id: number; fileCount: number };
 type Emp = { name: string; emp_no: string; shift_type: string; department: string; work_group: string; position: string; is_supervisor?: boolean };
@@ -8,6 +9,7 @@ type Result = {
   status: "ok" | "duplicate"; title: string; round_no: number; checked_at: string;
   employee: Emp;
   files: { id: number; filename: string; size: number }[];
+  materials?: { id: number; title: string; version: string; topic: string; link_url: string; filename: string | null; size: number | null; has_file: boolean }[];
 };
 
 const fmt = (v: string) => new Date(v).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -122,9 +124,20 @@ export default function SelfCheckIn({ params }: { params: Promise<{ token: strin
               <dt>출석시간</dt><dd>{fmt(res.checked_at)}</dd>
             </dl>
             <EmpInfo e={res.employee} />
+            {(res.materials?.length ?? 0) > 0 && (
+              <div style={{ marginTop: 16 }}>
+                <h3>📚 교육 자료</h3>
+                {res.materials!.map((m) => (
+                  <div className="file-row" key={`m${m.id}`}>
+                    <span style={{ flex: 1, wordBreak: "break-all" }}>{m.topic && <span className="muted small">[{m.topic}] </span>}{m.title} <span className="muted small">v{m.version}</span></span>
+                    <MatOpen m={m} token={token} />
+                  </div>
+                ))}
+              </div>
+            )}
             {res.files.length > 0 && (
               <div style={{ marginTop: 16 }}>
-                <h3>📎 교육 자료</h3>
+                <h3>📎 첨부 파일</h3>
                 {res.files.map((f) => (
                   <div className="file-row" key={f.id}>
                     <a href={`/api/files/${f.id}?t=${encodeURIComponent(token)}`} target="_blank" rel="noreferrer" style={{ flex: 1, wordBreak: "break-all" }}>{f.filename}</a>

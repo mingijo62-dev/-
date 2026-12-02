@@ -122,13 +122,16 @@ export async function POST(req: Request) {
       VALUES (${round.training_id}, ${round.id}, ${emp.id}, 'self', ${dev}, ${ip})
       ON CONFLICT (training_id, employee_id) DO NOTHING RETURNING checked_at`;
     const files = await sql`SELECT id, filename, size FROM training_files WHERE training_id = ${round.training_id} ORDER BY id`;
+    const materials = await sql`SELECT m.id, m.title, m.version, m.topic, m.link_url, m.filename, m.size, (m.data IS NOT NULL) AS has_file
+                                FROM training_materials tm JOIN materials m ON m.id = tm.material_id
+                                WHERE tm.training_id = ${round.training_id} ORDER BY m.topic, m.title`;
     const employee = { name: emp.name, emp_no: emp.emp_no, shift_type: emp.shift_type, department: emp.department, work_group: emp.work_group, position: emp.position, is_supervisor: emp.is_supervisor };
     if (!ins) {
       const [prev] = await sql`SELECT a.checked_at, r.round_no FROM attendance a JOIN rounds r ON r.id = a.round_id
                                WHERE a.training_id = ${round.training_id} AND a.employee_id = ${emp.id}`;
-      return ok({ status: "duplicate", employee, title: round.title, checked_at: prev?.checked_at, round_no: prev?.round_no, files });
+      return ok({ status: "duplicate", employee, title: round.title, checked_at: prev?.checked_at, round_no: prev?.round_no, files, materials });
     }
-    return ok({ status: "ok", employee, title: round.title, checked_at: ins.checked_at, round_no: round.round_no, files });
+    return ok({ status: "ok", employee, title: round.title, checked_at: ins.checked_at, round_no: round.round_no, files, materials });
   } catch (e) {
     return errorResponse(e);
   }

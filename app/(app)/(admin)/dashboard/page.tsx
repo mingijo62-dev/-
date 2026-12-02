@@ -121,7 +121,7 @@ export default function Dashboard() {
         </div>
         <div className="row">
           <select value={tid} onChange={(e) => { setTid(Number(e.target.value)); setPage(1); setFilter(null); }} style={{ width: "auto", maxWidth: 320 }}>
-            {trainings?.map((t) => <option key={t.id} value={t.id}>{t.status === "closed" ? "[종료] " : ""}{t.title}</option>)}
+            {trainings?.map((t) => <option key={t.id} value={t.id}>{t.status === "closed" ? "[종료] " : ""}{t.type_name ? `[${t.type_name}] ` : ""}{t.title}</option>)}
           </select>
           <button className="btn" onClick={() => setLive(!live)}>{live ? "⏸ 갱신중지" : "▶ 자동갱신"}</button>
           <button className="btn primary" onClick={exportXlsx} disabled={!tid}>⬇ 엑셀 다운로드</button>

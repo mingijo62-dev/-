@@ -4,9 +4,11 @@ import Link from "next/link";
 import { api, DIMS, pct } from "@/lib/client";
 import { Bar, Modal, RoundBadge, toast } from "@/components/ui";
 import type { Round } from "@/components/TrainingPicker";
+import { MatOpen, StatusBadge, type Mat, type TType } from "@/components/MaterialBits";
 
 type F = { id: number; filename: string; size: number; created_at: string };
-type T = { id: number; title: string; description: string; status: string; target: Record<string, string[]>; rounds: Round[]; files: F[]; target_count: number; attended_count: number; created_at: string };
+type T = { id: number; title: string; description: string; status: string; target: Record<string, string[]>; rounds: Round[]; files: F[]; target_count: number; attended_count: number; created_at: string;
+  type_id: number | null; type_name: string | null; materials: Mat[] };
 const ACCEPT = ".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.hwp,.hwpx,.txt,.png,.jpg,.jpeg,.gif,.zip";
 const mb = (n: number) => (n / 1024 / 1024 < 0.1 ? `${Math.max(1, Math.round(n / 1024))}KB` : `${(n / 1024 / 1024).toFixed(1)}MB`);
 
@@ -41,7 +43,7 @@ function FilesBox({ t, onChange }: { t: T; onChange: () => void }) {
   return (
     <div style={{ marginTop: 14, padding: 12, background: "#f8fafc", borderRadius: 10 }}>
       <div className="row" style={{ marginBottom: 4 }}>
-        <b className="small">📎 교육 자료 ({t.files.length})</b>
+        <b className="small">📎 이 교육 전용 첨부 파일 ({t.files.length})</b>
         <span className="muted small">출석 완료한 직원 화면에 다운로드 링크로 표시됩니다</span>
         <span className="spacer" />
         <label className="btn sm" style={{ cursor: "pointer" }}>
@@ -71,9 +73,12 @@ export default function TrainingsPage() {
   const [meta, setMeta] = useState<Meta>({});
   const [edit, setEdit] = useState<Partial<T> | null>(null);
   const [roundEdit, setRoundEdit] = useState<{ tid: number; r: RoundForm } | null>(null);
+  const [types, setTypes] = useState<TType[]>([]);
+  const [typeFilter, setTypeFilter] = useState("");
 
   const load = useCallback(() => api<T[]>("/api/trainings").then(setList), []);
-  useEffect(() => { load(); api<Meta>("/api/meta").then(setMeta); }, [load]);
+  useEffect(() => { load(); api<Meta>("/api/meta").then(setMeta); api<TType[]>("/api/types").then(setTypes); }, [load]);
+  const shown = list?.filter((t) => !typeFilter || String(t.type_id ?? "none") === typeFilter);
 
   const setRoundStatus = async (r: Round, status: string) => {
     try { await api(`/api/rounds/${r.id}`, { method: "PATCH", body: { status } }); load(); toast(`${r.round_no}차 상태 변경`); }
@@ -101,11 +106,18 @@ export default function TrainingsPage() {
     <>
       <div className="page-head">
         <div><h1>교육·차수 관리</h1><div className="muted small">교육(예: 2026 하반기 정기안전교육)을 만들고 차수(일자/시간/장소)별로 출석을 접수합니다. 직원은 <b>교육 당일 · 접수중</b>인 차수에만 오늘의 출석 QR로 출석할 수 있으며, 한 교육에 1회만 참석 처리됩니다.</div></div>
-        <button className="btn primary" onClick={() => setEdit({ title: "", description: "", target: {}, rounds: [] })}>+ 새 교육</button>
+        <div className="row">
+          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} style={{ width: "auto" }}>
+            <option value="">전체 유형</option>
+            {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            <option value="none">(유형 미지정)</option>
+          </select>
+          <button className="btn primary" onClick={() => setEdit({ title: "", description: "", target: {}, rounds: [], type_id: null, materials: [] })}>+ 새 교육</button>
+        </div>
       </div>
 
       {list && !list.length && <div className="card empty">등록된 교육이 없습니다. [+ 새 교육]을 눌러 시작하세요.</div>}
-      {list?.map((t) => {
+      {shown?.map((t) => {
         const rate = pct(t.attended_count, t.target_count);
         const targetText = DIMS.filter((d) => t.target[d.key]?.length).map((d) => `${d.label}: ${t.target[d.key].join(", ")}`).join(" / ");
         return (
@@ -113,6 +125,7 @@ export default function TrainingsPage() {
             <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="row">
+                  {t.type_name && <span className="badge brand">{t.type_name}</span>}
                   <h2 style={{ margin: 0 }}>{t.title}</h2>
                   {t.status === "active" ? <span className="badge ok">진행중</span> : <span className="badge">종료</span>}
                 </div>
@@ -159,24 +172,41 @@ export default function TrainingsPage() {
               </table>
             </div>
             <button className="btn sm" style={{ marginTop: 10 }} onClick={() => setRoundEdit({ tid: t.id, r: emptyRound() })}>+ 차수 추가</button>
+            <div style={{ marginTop: 14, padding: 12, background: "#f8fafc", borderRadius: 10 }}>
+              <div className="row" style={{ marginBottom: 4 }}>
+                <b className="small">📚 자료실 연결 자료 ({t.materials.length})</b>
+                <span className="muted small">출석 완료한 직원 화면에도 표시됩니다</span>
+                <span className="spacer" />
+                <button className="btn sm" onClick={() => setEdit(t)}>자료 선택</button>
+              </div>
+              {!t.materials.length && <div className="muted small">연결된 자료가 없습니다. [자료 선택]에서 자료실의 승인 자료를 고르세요.</div>}
+              {t.materials.map((m) => (
+                <div className="file-row" key={m.id}>
+                  <span style={{ flex: 1 }}>{m.topic && <span className="muted small">[{m.topic}] </span>}<b>{m.title}</b> <span className="mono small">v{m.version}</span>{m.status !== "approved" && <> <StatusBadge s={m.status} /></>}</span>
+                  <MatOpen m={m} />
+                </div>
+              ))}
+            </div>
             <FilesBox t={t} onChange={load} />
           </div>
         );
       })}
 
-      {edit && <TrainingModal meta={meta} init={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
+      {edit && <TrainingModal meta={meta} types={types} init={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
       {roundEdit && <RoundModal tid={roundEdit.tid} init={roundEdit.r} onClose={() => setRoundEdit(null)} onSaved={() => { setRoundEdit(null); load(); }} />}
     </>
   );
 }
 
-function TrainingModal({ init, meta, onClose, onSaved }: { init: Partial<T>; meta: Meta; onClose: () => void; onSaved: () => void }) {
+function TrainingModal({ init, meta, types, onClose, onSaved }: { init: Partial<T>; meta: Meta; types: TType[]; onClose: () => void; onSaved: () => void }) {
   const isNew = !init.id;
   const [title, setTitle] = useState(init.title ?? "");
   const [description, setDesc] = useState(init.description ?? "");
   const [target, setTarget] = useState<Record<string, string[]>>(init.target ?? {});
   const [rounds, setRounds] = useState<RoundForm[]>(isNew ? [emptyRound()] : []);
   const [files, setFiles] = useState<File[]>([]);
+  const [typeId, setTypeId] = useState(String(init.type_id ?? ""));
+  const [matIds, setMatIds] = useState<number[]>((init.materials ?? []).map((m) => m.id));
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -190,10 +220,10 @@ function TrainingModal({ init, meta, onClose, onSaved }: { init: Partial<T>; met
     setErr("");
     try {
       if (isNew) {
-        const r = await api<{ id: number }>("/api/trainings", { body: { title, description, target, rounds } });
+        const r = await api<{ id: number }>("/api/trainings", { body: { title, description, target, rounds, type_id: Number(typeId) || null, material_ids: matIds } });
         try { await uploadFiles(r.id, files); }
         catch (ex) { alert(`교육은 저장되었지만 자료 업로드 중 오류가 발생했습니다.\n${ex instanceof Error ? ex.message : ""}`); }
-      } else await api(`/api/trainings/${init.id}`, { method: "PATCH", body: { title, description, target } });
+      } else await api(`/api/trainings/${init.id}`, { method: "PATCH", body: { title, description, target, type_id: Number(typeId) || null, material_ids: matIds } });
       toast("저장되었습니다.");
       onSaved();
     } catch (e) {
@@ -206,6 +236,13 @@ function TrainingModal({ init, meta, onClose, onSaved }: { init: Partial<T>; met
     <Modal title={isNew ? "새 교육 만들기" : "교육 수정"} onClose={onClose} wide
       footer={<><button className="btn" onClick={onClose}>취소</button><button className="btn primary" disabled={busy} onClick={save}>저장</button></>}>
       <div className="stack">
+        <label className="field">교육 유형
+          <select value={typeId} onChange={(e) => setTypeId(e.target.value)}>
+            <option value="">(미지정)</option>
+            {types.filter((t) => t.active || String(t.id) === typeId).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+          {(() => { const t = types.find((x) => String(x.id) === typeId); return t && (t.timing || t.min_hours) ? <span className="small muted">기준: {t.timing}{t.min_hours ? ` · 최소 ${t.min_hours}시간` : ""}{t.target_desc ? ` · 대상 ${t.target_desc}` : ""}</span> : null; })()}
+        </label>
         <label className="field">교육명 *<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예) 2026년 하반기 전사 정기안전교육" /></label>
         <label className="field">설명<textarea rows={2} value={description} onChange={(e) => setDesc(e.target.value)} /></label>
         <div>
@@ -247,6 +284,7 @@ function TrainingModal({ init, meta, onClose, onSaved }: { init: Partial<T>; met
             {files.length > 0 && <span className="small muted">{files.map((f) => `${f.name} (${mb(f.size)})`).join(", ")}</span>}
           </label>
         )}
+        <MaterialPicker typeId={typeId} types={types} selected={matIds} linked={init.materials ?? []} onChange={setMatIds} />
         {err && <div className="alert err">{err}</div>}
       </div>
     </Modal>
@@ -279,5 +317,44 @@ function RoundModal({ tid, init, onClose, onSaved }: { tid: number; init: RoundF
       </div>
       {err && <div className="alert err" style={{ marginTop: 10 }}>{err}</div>}
     </Modal>
+  );
+}
+
+/** 자료실에서 교육에 쓸 자료 선택 (선택한 유형의 승인 자료 우선) */
+function MaterialPicker({ typeId, types, selected, linked, onChange }: { typeId: string; types: TType[]; selected: number[]; linked: Mat[]; onChange: (ids: number[]) => void }) {
+  const [all, setAll] = useState<Mat[] | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [q, setQ] = useState("");
+  useEffect(() => { api<Mat[]>("/api/materials?status=approved").then(setAll); }, []);
+  // 이미 연결된(지금은 폐기된 이전 버전 포함) 자료도 목록에 유지
+  const pool = [...(all ?? []), ...linked.filter((l) => !(all ?? []).some((a) => a.id === l.id))];
+  const list = pool.filter((m) => (showAll || !typeId || String(m.type_id) === typeId || selected.includes(m.id))
+    && (!q || `${m.title} ${m.topic} ${m.departments}`.toLowerCase().includes(q.toLowerCase())));
+  const toggle = (id: number) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  const typeName = types.find((t) => String(t.id) === typeId)?.name;
+  return (
+    <div>
+      <div className="row" style={{ marginBottom: 6 }}>
+        <b className="small">📚 교육 자료 (자료실) — {selected.length}개 선택</b>
+        <span className="spacer" />
+        <input placeholder="검색" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 140, minHeight: 32, padding: "4px 8px" }} />
+        {typeId && <label className="row small"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> 다른 유형 자료도 보기</label>}
+      </div>
+      <div style={{ maxHeight: 220, overflowY: "auto", border: "1px solid var(--line)", borderRadius: 10, padding: "4px 10px" }}>
+        {!all && <div className="muted small" style={{ padding: 8 }}>불러오는 중...</div>}
+        {all && !list.length && <div className="muted small" style={{ padding: 8 }}>{typeName ? `'${typeName}' 유형의 승인 자료가 없습니다. ` : ""}자료실에서 먼저 자료를 등록하세요.</div>}
+        {list.map((m) => (
+          <label key={m.id} className="file-row" style={{ cursor: "pointer" }}>
+            <input type="checkbox" checked={selected.includes(m.id)} onChange={() => toggle(m.id)} />
+            <span style={{ flex: 1 }}>
+              {m.topic && <span className="muted small">[{m.topic}] </span>}<b>{m.title}</b> <span className="mono small">v{m.version}</span>
+              {m.status !== "approved" && <> <StatusBadge s={m.status} /></>}
+              {showAll && m.type_name && <span className="muted small"> · {m.type_name}</span>}
+            </span>
+            <span className="small muted">{m.revised_at}</span>
+          </label>
+        ))}
+      </div>
+    </div>
   );
 }

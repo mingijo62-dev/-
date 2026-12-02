@@ -8,11 +8,14 @@ export interface Training {
   description: string;
   target: Target;
   status: "active" | "closed";
+  type_id?: number | null;
+  type_name?: string | null;
   created_at: string;
 }
 
 export async function getTraining(sql: Sql, id: number): Promise<Training> {
-  const [t] = await sql<Training[]>`SELECT * FROM trainings WHERE id = ${id}`;
+  const [t] = await sql<Training[]>`SELECT tr.*, ty.name AS type_name FROM trainings tr
+                                    LEFT JOIN training_types ty ON ty.id = tr.type_id WHERE tr.id = ${id}`;
   if (!t) throw new HttpError(404, "교육을 찾을 수 없습니다.");
   t.target = normalizeTarget(t.target);
   return t;
