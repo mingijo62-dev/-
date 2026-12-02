@@ -5,7 +5,7 @@ import { extOf, FILE_EXT, FILE_MAX, mimeOf } from "./files";
 export const MAT_STATUS = ["draft", "approved", "retired"] as const;
 
 /** 목록·연결에 쓰는 메타데이터 (파일 본문 제외) */
-export const MAT_COLS = `m.id, m.group_id, m.type_id, m.topic, m.title, m.version,
+export const MAT_COLS = `m.id, m.group_id, m.type_id, m.part_id, m.topic, m.title, m.version,
   to_char(m.revised_at, 'YYYY-MM-DD') AS revised_at, m.author, m.reviewer, m.status,
   to_char(m.next_review, 'YYYY-MM-DD') AS next_review, m.departments, m.note, m.link_url,
   m.filename, m.size, m.created_at, m.updated_at`;
@@ -28,6 +28,7 @@ export async function parseMaterialForm(form: FormData) {
   const typeId = Number(g("type_id")) || null;
   const fields = {
     type_id: typeId,
+    part_id: Number(g("part_id")) || null,
     topic: str(g("topic"), 100),
     title,
     version: str(g("version"), 20) || "1",
@@ -54,9 +55,9 @@ export async function parseMaterialForm(form: FormData) {
 export async function trainingMaterials(sql: Sql, trainingIds: number[]) {
   if (!trainingIds.length) return [];
   return sql.unsafe(
-    `SELECT tm.training_id, ${MAT_COLS}, (m.data IS NOT NULL) AS has_file, t.name AS type_name
+    `SELECT tm.training_id, ${MAT_COLS}, (m.data IS NOT NULL) AS has_file, t.name AS type_name, p.name AS part_name
      FROM training_materials tm JOIN materials m ON m.id = tm.material_id
-     LEFT JOIN training_types t ON t.id = m.type_id
+     LEFT JOIN training_types t ON t.id = m.type_id LEFT JOIN parts p ON p.id = m.part_id
      WHERE tm.training_id = ANY($1) ORDER BY m.topic, m.title`,
     [trainingIds]
   );

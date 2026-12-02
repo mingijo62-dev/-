@@ -186,10 +186,38 @@ CREATE TABLE IF NOT EXISTS settings (
   value      TEXT NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- v2.7: 파트별 자료 관리
+CREATE TABLE IF NOT EXISTS parts (
+  id         SERIAL PRIMARY KEY,
+  name       TEXT UNIQUE NOT NULL,
+  sort       INT NOT NULL DEFAULT 0,
+  active     BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO parts (name, sort)
+SELECT * FROM (VALUES
+  ('조성파트', 10), ('PM21파트', 20), ('PM22파트', 30), ('PM23파트', 40), ('CM21파트', 50), ('CM22파트', 60),
+  ('완정파트', 70), ('품관파트', 80), ('환경파트', 90), ('보전팀', 100), ('보전팀-기계파트', 110),
+  ('보전팀-계전파트', 120), ('보전팀-롤연마파트', 130)
+) AS v(name, sort)
+WHERE NOT EXISTS (SELECT 1 FROM parts);
+ALTER TABLE materials ADD COLUMN IF NOT EXISTS part_id INT REFERENCES parts(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_mat_part ON materials(part_id, type_id);
+ALTER TABLE training_types ADD COLUMN IF NOT EXISTS by_part BOOLEAN NOT NULL DEFAULT false;
+UPDATE training_types SET by_part = true
+ WHERE name IN ('MSDS 교육', '작업내용 변경 시 교육', '특별교육')
+   AND NOT EXISTS (SELECT 1 FROM settings WHERE key = 'by_part_seeded');
+UPDATE training_types SET name = '작업변경 시 교육'
+ WHERE name = '작업내용 변경 시 교육' AND NOT EXISTS (SELECT 1 FROM training_types WHERE name = '작업변경 시 교육')
+   AND NOT EXISTS (SELECT 1 FROM settings WHERE key = 'by_part_seeded');
+UPDATE training_types SET sort = 25
+ WHERE name = 'MSDS 교육' AND NOT EXISTS (SELECT 1 FROM settings WHERE key = 'by_part_seeded');
+INSERT INTO settings (key, value) VALUES ('by_part_seeded', '1') ON CONFLICT (key) DO NOTHING;
 `;
 
 /** 스키마 버전: SCHEMA 를 바꾸면 반드시 올릴 것 */
-const SCHEMA_VERSION = "2.6";
+const SCHEMA_VERSION = "2.7";
 
 /** 스키마를 보장한 뒤 SQL 클라이언트를 반환 (프로세스당 1회, 버전이 같으면 조회 1번으로 끝) */
 export async function db(): Promise<Sql> {

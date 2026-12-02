@@ -199,6 +199,19 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .qr-poster img { width: 120mm; }
 }
 
+/* 자료실 파트별 */
+.part-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+.part-list { padding: 8px; position: sticky; top: 72px; max-height: calc(100vh - 90px); overflow-y: auto; }
+.part-item { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 10px 12px; border: 0; background: none; border-bottom: 1px solid var(--line); font: inherit; font-weight: 700; font-size: 14px; color: var(--text); cursor: pointer; text-align: left; border-radius: 8px; }
+.part-item:hover { background: #f8fafc; }
+.part-item.on { background: var(--brand-soft); color: var(--brand); }
+@media (max-width: 900px) {
+  .part-layout { grid-template-columns: 1fr; }
+  .part-list { position: static; max-height: none; display: flex; gap: 4px; overflow-x: auto; padding: 6px; }
+  .part-item { width: auto; white-space: nowrap; border-bottom: 0; gap: 6px; }
+  .part-list > .btn { width: auto !important; margin: 0 !important; white-space: nowrap; }
+}
+
 /* QR print */
 .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .qr-card { border: 1px dashed #94a3b8; border-radius: 10px; padding: 12px; text-align: center; background: #fff; break-inside: avoid; page-break-inside: avoid; }

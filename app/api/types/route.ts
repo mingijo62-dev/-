@@ -17,8 +17,8 @@ export const POST = route(["admin"], async ({ req, user }) => {
   const [dup] = await sql`SELECT 1 FROM training_types WHERE name = ${name}`;
   if (dup) throw new HttpError(409, "이미 있는 유형입니다.");
   const [{ s }] = await sql`SELECT COALESCE(max(sort), 0) + 10 AS s FROM training_types WHERE sort < 99`;
-  await sql`INSERT INTO training_types (name, timing, target_desc, min_hours, legal_basis, sort)
-            VALUES (${name}, ${str(b.timing, 200)}, ${str(b.target_desc, 200)}, ${Number(b.min_hours) || null}, ${str(b.legal_basis, 300)}, ${s})`;
+  await sql`INSERT INTO training_types (name, timing, target_desc, min_hours, legal_basis, sort, by_part)
+            VALUES (${name}, ${str(b.timing, 200)}, ${str(b.target_desc, 200)}, ${Number(b.min_hours) || null}, ${str(b.legal_basis, 300)}, ${s}, ${!!b.by_part})`;
   await audit(user, "교육유형추가", name);
   return ok();
 });

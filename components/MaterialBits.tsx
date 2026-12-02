@@ -1,9 +1,10 @@
 "use client";
 // 자료실 공용 타입·작은 컴포넌트 (자료실, 교육·차수, 직원 출석 화면에서 사용)
 
-export type TType = { id: number; name: string; timing: string; target_desc: string; min_hours: string | null; legal_basis: string; active: boolean; material_count: number; training_count: number };
+export type TType = { id: number; name: string; timing: string; target_desc: string; min_hours: string | null; legal_basis: string; active: boolean; by_part: boolean; material_count: number; training_count: number };
+export type Part = { id: number; name: string; sort: number; active: boolean; material_count: number };
 export type Mat = {
-  id: number; group_id: number; type_id: number | null; type_name: string | null; topic: string; title: string; version: string;
+  id: number; group_id: number; type_id: number | null; type_name: string | null; part_id: number | null; part_name?: string | null; topic: string; title: string; version: string;
   revised_at: string | null; author: string; reviewer: string; status: "draft" | "approved" | "retired"; next_review: string | null;
   departments: string; note: string; link_url: string; filename: string | null; size: number | null; has_file: boolean;
   used_count?: number; version_count?: number; created_at?: string;

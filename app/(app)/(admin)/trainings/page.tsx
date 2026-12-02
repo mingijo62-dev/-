@@ -182,7 +182,7 @@ export default function TrainingsPage() {
               {!t.materials.length && <div className="muted small">연결된 자료가 없습니다. [자료 선택]에서 자료실의 승인 자료를 고르세요.</div>}
               {t.materials.map((m) => (
                 <div className="file-row" key={m.id}>
-                  <span style={{ flex: 1 }}>{m.topic && <span className="muted small">[{m.topic}] </span>}<b>{m.title}</b> <span className="mono small">v{m.version}</span>{m.status !== "approved" && <> <StatusBadge s={m.status} /></>}</span>
+                  <span style={{ flex: 1 }}><span className="badge" style={{ marginRight: 4 }}>{m.part_name ?? "공통"}</span>{m.topic && <span className="muted small">[{m.topic}] </span>}<b>{m.title}</b> <span className="mono small">v{m.version}</span>{m.status !== "approved" && <> <StatusBadge s={m.status} /></>}</span>
                   <MatOpen m={m} />
                 </div>
               ))}
@@ -325,11 +325,14 @@ function MaterialPicker({ typeId, types, selected, linked, onChange }: { typeId:
   const [all, setAll] = useState<Mat[] | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [q, setQ] = useState("");
+  const [part, setPart] = useState("");
   useEffect(() => { api<Mat[]>("/api/materials?status=approved").then(setAll); }, []);
+  const partNames = [...new Set((all ?? []).map((m) => m.part_name ?? "공통(전 파트)"))];
   // 이미 연결된(지금은 폐기된 이전 버전 포함) 자료도 목록에 유지
   const pool = [...(all ?? []), ...linked.filter((l) => !(all ?? []).some((a) => a.id === l.id))];
   const list = pool.filter((m) => (showAll || !typeId || String(m.type_id) === typeId || selected.includes(m.id))
-    && (!q || `${m.title} ${m.topic} ${m.departments}`.toLowerCase().includes(q.toLowerCase())));
+    && (!part || (m.part_name ?? "공통(전 파트)") === part || selected.includes(m.id))
+    && (!q || `${m.title} ${m.topic} ${m.departments} ${m.part_name ?? ""}`.toLowerCase().includes(q.toLowerCase())));
   const toggle = (id: number) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   const typeName = types.find((t) => String(t.id) === typeId)?.name;
   return (
@@ -337,6 +340,10 @@ function MaterialPicker({ typeId, types, selected, linked, onChange }: { typeId:
       <div className="row" style={{ marginBottom: 6 }}>
         <b className="small">📚 교육 자료 (자료실) — {selected.length}개 선택</b>
         <span className="spacer" />
+        <select value={part} onChange={(e) => setPart(e.target.value)} style={{ width: "auto", minHeight: 32, padding: "3px 8px" }}>
+          <option value="">전체 파트</option>
+          {partNames.map((n) => <option key={n}>{n}</option>)}
+        </select>
         <input placeholder="검색" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 140, minHeight: 32, padding: "4px 8px" }} />
         {typeId && <label className="row small"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> 다른 유형 자료도 보기</label>}
       </div>
@@ -347,6 +354,7 @@ function MaterialPicker({ typeId, types, selected, linked, onChange }: { typeId:
           <label key={m.id} className="file-row" style={{ cursor: "pointer" }}>
             <input type="checkbox" checked={selected.includes(m.id)} onChange={() => toggle(m.id)} />
             <span style={{ flex: 1 }}>
+              <span className="badge" style={{ marginRight: 4 }}>{m.part_name ?? "공통"}</span>
               {m.topic && <span className="muted small">[{m.topic}] </span>}<b>{m.title}</b> <span className="mono small">v{m.version}</span>
               {m.status !== "approved" && <> <StatusBadge s={m.status} /></>}
               {showAll && m.type_name && <span className="muted small"> · {m.type_name}</span>}
