@@ -4,7 +4,7 @@ type Sql = ReturnType<typeof postgres>;
 
 const g = globalThis as unknown as { __sql?: Sql; __schema?: Promise<void> };
 
-function client(): Sql {
+export function client(): Sql {
   if (!g.__sql) {
     const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
     if (!url) throw new Error("DATABASE_URL 환경변수가 설정되지 않았습니다.");
