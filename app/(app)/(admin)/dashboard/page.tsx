@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, DIMS, download, fmtTime, pct } from "@/lib/client";
 import { Bar, Pager, RoundBadge, toast } from "@/components/ui";
@@ -21,6 +21,18 @@ export default function Dashboard() {
   const [tid, setTid] = useState(0);
   const [s, setS] = useState<Stats | null>(null);
   const [live, setLive] = useState(true);
+  const [idlePaused, setIdlePaused] = useState(false);
+  const lastActive = useRef(Date.now());
+  useEffect(() => {
+    const on = () => {
+      lastActive.current = Date.now();
+      setIdlePaused((p) => { if (p) { loadRef.current?.(); } return false; });
+    };
+    const evs = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+    evs.forEach((ev) => window.addEventListener(ev, on, { passive: true }));
+    return () => evs.forEach((ev) => window.removeEventListener(ev, on));
+  }, []);
+  const loadRef = useRef<(() => void) | null>(null);
   const [err, setErr] = useState("");
 
   // list state
@@ -59,11 +71,14 @@ export default function Dashboard() {
 
   useEffect(() => { if (tid) sessionStorage.setItem("sea.dash.t", String(tid)); loadStats(); }, [tid, loadStats]);
   useEffect(() => { loadList(); }, [loadList]);
+  useEffect(() => { loadRef.current = () => { loadStats(); loadList(); }; }, [loadStats, loadList]);
   useEffect(() => {
     if (!live || !tid) return;
+    // DB 사용량 절약: 30초 간격, 30분간 조작이 없으면 자동 일시정지 (화면을 켜 둔 채 방치 시 DB가 계속 깨어 있는 것 방지)
     const h = setInterval(() => {
+      if (Date.now() - lastActive.current > 30 * 60e3) { setIdlePaused(true); return; }
       if (document.visibilityState === "visible") { loadStats(); loadList(); }
-    }, 5000);
+    }, 30_000);
     return () => clearInterval(h);
   }, [live, tid, loadStats, loadList]);
 
@@ -115,7 +130,7 @@ export default function Dashboard() {
         <div style={{ minWidth: 0, flex: 1 }}>
           <h1>참석 현황판</h1>
           <div className="small muted">
-            {live ? <><span className="live-dot" />실시간 (5초 자동갱신)</> : "자동갱신 꺼짐"}
+            {live && !idlePaused ? <><span className="live-dot" />실시간 (30초 자동갱신)</> : idlePaused ? "30분간 조작이 없어 자동갱신 일시정지 — 화면을 클릭하면 다시 시작" : "자동갱신 꺼짐"}
             {s && <> · 기준 {fmtTime(s.at, false)}</>}
           </div>
         </div>

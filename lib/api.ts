@@ -55,6 +55,10 @@ export function errorResponse(e: unknown) {
   if (e instanceof HttpError) return NextResponse.json({ error: e.message }, { status: e.status });
   console.error(e);
   const msg = e instanceof Error ? e.message : String(e);
+  const code = (e as { code?: string })?.code;
+  if (code === "53000" || /exceeded the quota/i.test(msg)) {
+    return NextResponse.json({ error: "데이터베이스 월 사용량 한도를 초과해 일시적으로 사용할 수 없습니다. 시스템 관리자에게 문의하세요." }, { status: 503 });
+  }
   if (/unique|duplicate/i.test(msg)) return NextResponse.json({ error: "중복된 데이터가 있습니다." }, { status: 409 });
   return NextResponse.json({ error: "서버 오류가 발생했습니다." }, { status: 500 });
 }

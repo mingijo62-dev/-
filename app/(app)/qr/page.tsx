@@ -26,8 +26,12 @@ export default function WeeklyQrPage() {
   const load = useCallback(() => api<W>("/api/weekly").then(setW), []);
   useEffect(() => {
     load();
-    const h = setInterval(load, 60_000); // 주 변경·차수 상태 변경 자동 반영
-    return () => clearInterval(h);
+    // DB 사용량 절약: 10분 간격 (DB가 쉬는 시간 확보) + 자정(KST) 직후 QR 교체 반영
+    const h = setInterval(load, 10 * 60e3);
+    const kstNow = Date.now() + 9 * 3600e3;
+    const msToMidnight = 86400e3 - (kstNow % 86400e3) + 5000;
+    const m = setTimeout(load, msToMidnight);
+    return () => { clearInterval(h); clearTimeout(m); };
   }, [load]);
   useEffect(() => {
     if (url) QRCode.toDataURL(url, { width: 900, margin: 2, errorCorrectionLevel: "M" }).then(setSrc);
